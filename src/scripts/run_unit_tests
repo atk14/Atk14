@@ -21,7 +21,13 @@
  *
  *   eventually with .php suffix
  *   $ run_unit_tests tc_account.php tc_bank_transfer.php
- * 
+ *
+ * You can run just a selected test method (or several, comma-separated) of a file
+ * by appending "::method_name" to it:
+ *
+ *   $ run_unit_tests tc_account.php::test_deposit
+ *   $ run_unit_tests tc_account.php::test_deposit,test_withdraw
+ *
  * Dangerous tests
  * ---------------
  * Sometimes you don't want to execute some test files automatically unless you specify them on command line.
@@ -68,7 +74,13 @@ $arguments = getopt("c",["check-dependencies"]);
 // from several different directories can be given in a single invocation,
 // e.g. "run_unit_tests test/controllers/tc_a.php test/models/tc_b.inc"
 $GROUPS = []; // dir ("" means cwd) => list of requested filenames/classnames; an empty list means "run all tests in this dir"
+$METHOD_FILTERS = []; // dir => [filename/classname => list of requested method names]
 while($_a = array_shift($argv)){
+	$_requested_methods = null;
+	if(($_pos = strpos($_a,"::")) !== false){
+		$_requested_methods = explode(",",substr($_a,$_pos+2));
+		$_a = substr($_a,0,$_pos);
+	}
 	if(is_dir($_a)){
 		$_d = preg_replace('/([^\/])$/','\1/',$_a);
 		if(!isset($GROUPS[$_d])){ $GROUPS[$_d] = []; }
@@ -82,6 +94,7 @@ while($_a = array_shift($argv)){
 		}
 		if(!isset($GROUPS[$_d])){ $GROUPS[$_d] = []; }
 		$GROUPS[$_d][] = $_m[2];
+		if(!is_null($_requested_methods)){ $METHOD_FILTERS[$_d][$_m[2]] = $_requested_methods; }
 		continue;
 	}
 	// A bare name (no "/") always targets the current working directory,
@@ -90,6 +103,7 @@ while($_a = array_shift($argv)){
 	// tc_successful_test.php from cwd, not as a filter on dir2/.
 	if(!isset($GROUPS[""])){ $GROUPS[""] = []; }
 	$GROUPS[""][] = $_a;
+	if(!is_null($_requested_methods)){ $METHOD_FILTERS[""][$_a] = $_requested_methods; }
 }
 if(sizeof($GROUPS)==0){ $GROUPS[""] = []; }
 
@@ -112,7 +126,6 @@ if(
 $_phpunit_path_ar["$HOME/.composer/vendor/phpunit"] = "../autoload.php";
 $_phpunit_path_ar["$HOME/.config/composer/vendor/phpunit"] = "../autoload.php";
 $_phpunit_path_ar["$HOME/.phpenv/versions/".preg_replace('/^(\d+\.\d+)\..*/','\1',phpversion())."/composer/vendor/phpunit"] = "../autoload.php"; // "7.2.34-21+ubuntu16.04.1+deb.sury.org+1" -> "7.2"
-$_phpunit_path_ar["/usr/share/php/PHPUnit"] = "Autoload.php";
 foreach($_phpunit_path_ar as $dir => $autoload){
 	if(file_exists($dir)) {
 		$exists = true;
@@ -122,41 +135,21 @@ foreach($_phpunit_path_ar as $dir => $autoload){
 
 $error_message = ltrim('
 ********************************************************************************************
-*  Missing dependency: PHPUnit or PHPUnit2                                                 *
+*  Missing dependency: PHPUnit                                                             *
 *  The following command may help you:                                                     *
 *                                                                                          *
 *  $ composer global require "phpunit/phpunit=~4.8|~5.7|~6.0|~7.5|~8.5|~9.6|~10.0|~11.0"   *
 *                                                                                          *
-*  or for the installation of the very old PHPUnit2 execute:                               *
-*                                                                                          *
-*  $ sudo pear install --alldeps PHPUnit2                                                  *
-*                                                                                          *
 ********************************************************************************************
 ');
 
-if($exists) {
-	// $ composer global require "phpunit/phpunit=4.8.*"
-	require("$dir/$autoload");
-	define('PHPUNIT2',false);
-	define('PHPUNIT',true);
-
-}else{
-
-	define('PHPUNIT2',true);
-	define('PHPUNIT',false);
-
-	set_include_path(get_include_path().":/usr/share/php"); // In Travis environment there are some difficulties to load the PHPUnit2... TODO: to be removed
-
-	include_once 'PHPUnit2/Framework/TestSuite.php';
-	include_once 'PHPUnit2/Framework/TestCase.php';
-	include_once 'PHPUnit2/TextUI/ResultPrinter.php';
-	include_once 'Benchmark/Timer.php';
-
-	if(!class_exists("PHPUnit2_Framework_TestCase")){
-		echo $error_message;
-		exit(1);
-	}
+if(!$exists){
+	echo $error_message;
+	exit(1);
 }
+
+// $ composer global require "phpunit/phpunit=4.8.*"
+require("$dir/$autoload");
 
 define('PHPUNIT10PLUS', class_exists('PHPUnit\Runner\Version') && version_compare(\PHPUnit\Runner\Version::id(), '10.0.0', '>='));
 
@@ -165,66 +158,64 @@ if(isset($arguments["c"]) || isset($arguments["check-dependencies"])){
 }
 
 
-if(PHPUNIT2){
-	eval("class tc_super_base extends PHPUnit2_Framework_TestCase{ }");
-	eval("class TcSuperBase extends PHPUnit2_Framework_TestCase{ }");
-}else{
-	if(!class_exists('PHPUnit\Framework\TestCase') && !class_exists('PHPUnit_Framework_TestCase')){
-		echo $error_message;
-		exit(1);
-	}
-	$_base_class = class_exists('PHPUnit\Framework\TestCase') ? 'PHPUnit\Framework\TestCase' : 'PHPUnit_Framework_TestCase';
-	eval("class __TcCheck extends $_base_class{ }");
-	$_tc_check = new __TcCheck("__TcCheck");
-	$_methods_def = '';
-	if(PHP_VERSION_ID>=70100){
-		$_methods_def .= '
-			function setUp():void{
-				$this->_setUp();
-			}
-			function tearDown():void{
-				$this->_tearDown();
-			}
-		';
-	}else{
-		$_methods_def .= '
-			function setUp(){
-				$this->_setUp();
-			}
-			function tearDown(){
-				$this->_tearDown();
-			}
-		';
-	}
-	$_methods_def .= '	
-		function _setUp(){
+if(!class_exists('PHPUnit\Framework\TestCase') && !class_exists('PHPUnit_Framework_TestCase')){
+	echo $error_message;
+	exit(1);
+}
+$_base_class = class_exists('PHPUnit\Framework\TestCase') ? 'PHPUnit\Framework\TestCase' : 'PHPUnit_Framework_TestCase';
+eval("class __TcCheck extends $_base_class{ }");
+$_tc_check = new __TcCheck("__TcCheck");
+$_methods_def = '';
+$_get_name_method = method_exists($_tc_check,"getName") ? "getName" : "name";
+if(PHP_VERSION_ID>=70100){
+	$_methods_def .= '
+		function setUp():void{
+			$GLOBALS["_TEST"]["NAME"] = $this->'.$_get_name_method.'();
+			$this->_setUp();
 		}
-		function _tearDown(){
+		function tearDown():void{
+			$this->_tearDown();
 		}
 	';
-	if(!method_exists($_tc_check,"assertStringContains")){
-		$_methods_def .= '
-			function assertStringContains($needle, $haystack, $message = ""){
-				return $this->assertTrue(strpos($haystack, $needle) !== false, $message);
-			}
-			function assertStringNotContains($needle, $haystack, $message = ""){
-				return $this->assertTrue(strpos($haystack, $needle) === false, $message);
-			}
-		';
-	}
-	if(!method_exists($_tc_check,"assertContains")){
-		$_methods_def .= '
-			function assertContains($needle, $haystack, $message = ""){
-				return $this->assertStringContains($needle, $haystack, $message);
-			}
-			function assertNotContains($needle, $haystack, $message = ""){
-				return $this->assertStringNotContains($needle, $haystack, $message);
-			}
-		';
-	}
-	eval("class tc_super_base extends $_base_class{ $_methods_def }");
-	eval("class TcSuperBase extends $_base_class{ $_methods_def }");
+}else{
+	$_methods_def .= '
+		function setUp(){
+			$GLOBALS["_TEST"]["NAME"] = $this->'.$_get_name_method.'();
+			$this->_setUp();
+		}
+		function tearDown(){
+			$this->_tearDown();
+		}
+	';
 }
+$_methods_def .= '
+	function _setUp(){
+	}
+	function _tearDown(){
+	}
+';
+if(!method_exists($_tc_check,"assertStringContains")){
+	$_methods_def .= '
+		function assertStringContains($needle, $haystack, $message = ""){
+			return $this->assertTrue(strpos($haystack, $needle) !== false, $message);
+		}
+		function assertStringNotContains($needle, $haystack, $message = ""){
+			return $this->assertTrue(strpos($haystack, $needle) === false, $message);
+		}
+	';
+}
+if(!method_exists($_tc_check,"assertContains")){
+	$_methods_def .= '
+		function assertContains($needle, $haystack, $message = ""){
+			return $this->assertStringContains($needle, $haystack, $message);
+		}
+		function assertNotContains($needle, $haystack, $message = ""){
+			return $this->assertStringNotContains($needle, $haystack, $message);
+		}
+	';
+}
+eval("class tc_super_base extends $_base_class{ $_methods_def }");
+eval("class TcSuperBase extends $_base_class{ $_methods_def }");
 
 $tests_to_execute = []; // list of ["dir" => ..., "file" => ...]
 
@@ -252,14 +243,14 @@ foreach($GROUPS as $_dir => $_only){
 		if(count($_only)>0 && (!in_array($filename,$_only) && !in_array($classname,$_only))){
 			continue;
 		}
-		$tests_to_execute[] = ["dir" => $_dir, "file" => $filename];
+		$tests_to_execute[] = ["dir" => $_dir, "file" => $filename, "methods" => _get_requested_methods($METHOD_FILTERS,$_dir,$filename,$classname)];
 	}
 
 	foreach($_allowed_dangerous_tests as $filename => $classname){
 		if((!in_array($filename,$_only) && !in_array($classname,$_only))){
 			continue;
 		}
-		$tests_to_execute[] = ["dir" => $_dir, "file" => $filename];
+		$tests_to_execute[] = ["dir" => $_dir, "file" => $filename, "methods" => _get_requested_methods($METHOD_FILTERS,$_dir,$filename,$classname)];
 	}
 }
 
@@ -276,7 +267,8 @@ if(sizeof($tests_to_execute)==1){
 
 	// global variable $_TEST may be useful in some special cases
 	$GLOBALS["_TEST"] = [
-		"FILENAME" => getcwd()."/".$_filename
+		"FILENAME" => getcwd()."/".$_filename,
+		"NAME" => null, // name of the test method currently being performed, e.g. "test", "test_env"
 	];
 
 	if(file_exists($_f = "initialize.inc") || file_exists($_f = "initialize.php")){ require_once($_f); }
@@ -307,7 +299,7 @@ if(sizeof($tests_to_execute)==1){
 
 	register_shutdown_function("__shutdown_function");
 
-	$result = _test_runner($_filename,$DIR);
+	$result = _test_runner($_filename,$DIR,$tests_to_execute[0]["methods"]);
 	__result_holder($result);
 
 	if(!$result || !$result->wasSuccessful()){
@@ -321,6 +313,7 @@ if(sizeof($tests_to_execute)==1){
 $exit_code = 0;
 foreach($tests_to_execute as $_t){
 	$_f = $_t["dir"].$_t["file"];
+	if(!empty($_t["methods"])){ $_f .= "::".implode(",",$_t["methods"]); }
 	$cmd = escapeshellcmd($SCRIPT_ABSOLUTE)." ".escapeshellarg($_f)." 2>&1";
 	if(isset($_SERVER["_"]) && strlen($_SERVER["_"]) && $_SERVER["_"]!=$SCRIPT){
 		// v $_SERVER["_"] je interpret PHP: /usr/bin/php
@@ -333,10 +326,23 @@ foreach($tests_to_execute as $_t){
 }
 exit($exit_code);
 
+function _get_requested_methods($method_filters,$dir,$filename,$classname){
+	if(isset($method_filters[$dir][$filename])){ return $method_filters[$dir][$filename]; }
+	if(isset($method_filters[$dir][$classname])){ return $method_filters[$dir][$classname]; }
+	return null;
+}
+
+// Builds a PCRE pattern matching PHPUnit's "Class::method[ with data set ...]" test name format,
+// anchored so e.g. "test_deposit" doesn't also match "test_deposit_twice".
+function _method_filter_regex($methods){
+	$_escaped = array_map(function($m){ return preg_quote($m,"/"); },$methods);
+	return "/::(".implode("|",$_escaped).")(\\s.*)?$/";
+}
+
 /**
  * @return PHPUnit_Framework_TestResult
  */
-function _test_runner($filename,$DIR){
+function _test_runner($filename,$DIR,$methods=null){
 	$classname = preg_replace('/\.[^.]*$/',"",$filename);
 	$classname = preg_replace('/^!/',"",$classname);
 	$alt_classname = preg_replace('/_/',"",$classname);
@@ -352,24 +358,6 @@ function _test_runner($filename,$DIR){
 		return;
 	}
 
-	if(PHPUNIT2){
-
-		$timer  = new Benchmark_Timer;
-		$printer = new PHPUnit2_TextUI_ResultPrinter;
-
-		$suite  = new PHPUnit2_Framework_TestSuite(
-			new ReflectionClass($classname)
-		);
-
-		$timer->start();
-		$result = $suite->run();
-		$timer->stop();
-		$printer->printResult($result, $timer->timeElapsed());
-
-		return $result;
-
-	}
-	
 	if(PHPUNIT10PLUS){
 
 		\PHPUnit\Event\Facade::emitter()->applicationStarted();
@@ -379,6 +367,10 @@ function _test_runner($filename,$DIR){
 		if(version_compare(\PHPUnit\Runner\Version::id(), '10.3.0', '>=')){
 			$_args[] = '--display-warnings';
 			$_args[] = '--display-deprecations';
+		}
+		if(!empty($methods)){
+			$_args[] = '--filter';
+			$_args[] = _method_filter_regex($methods);
 		}
 		$_args[] = $filename;
 		$configuration = (new \PHPUnit\TextUI\Configuration\Builder)->build($_args);
@@ -438,6 +430,18 @@ function _test_runner($filename,$DIR){
 		$suite  = new PHPUnit_Framework_TestSuite(
 			new ReflectionClass($classname)
 		);
+	}
+
+	if(!empty($methods)){
+		if(class_exists('PHPUnit\Runner\Filter\Factory')){
+			$_filter_factory = new PHPUnit\Runner\Filter\Factory();
+			$_filter_factory->addFilter(new ReflectionClass('PHPUnit\Runner\Filter\NameFilterIterator'), _method_filter_regex($methods));
+		}else{
+			// phpunit/phpunit 4.*|5.*
+			$_filter_factory = new PHPUnit_Runner_Filter_Factory();
+			$_filter_factory->addFilter(new ReflectionClass('PHPUnit_Runner_Filter_Test'), _method_filter_regex($methods));
+		}
+		$suite->injectFilter($_filter_factory);
 	}
 
 	if(class_exists('PHPUnit\Framework\TestResult')){
