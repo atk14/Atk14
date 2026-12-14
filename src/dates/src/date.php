@@ -109,6 +109,20 @@ class Date{
 	static function Tomorrow(){ $out = Date::Today(); return $out->plusDay(); }
 
 	/**
+	 * Returns object with the smallest date the library can work with.
+	 *
+	 * @return Date
+	 */
+	static function MinDate(){ return new Date(Dates::MinDate()); }
+
+	/**
+	 * Returns object with the largest date the library can work with.
+	 *
+	 * @return Date
+	 */
+	static function MaxDate(){ return new Date(Dates::MaxDate()); }
+
+	/**
 	 * Date object initialization.
 	 *
 	 * This method is preferred to using constructor.

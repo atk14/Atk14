@@ -136,6 +136,17 @@ class TcDate extends TcBase{
 		$this->assertFalse($tomorrow->isOlderThan($tomorrow));
 	}
 
+	function test_min_max_date(){
+		$min = Date::MinDate();
+		$max = Date::MaxDate();
+
+		$this->assertEquals("0001-01-01",$min->toString());
+		$this->assertEquals("9999-12-31",$max->toString());
+
+		$this->assertTrue($min->isOlderThan($max));
+		$this->assertTrue($max->isNewerThan($min));
+	}
+
 	function test_count_days(){
 		$d1 = Date::ByDate("2010-05-26");
 

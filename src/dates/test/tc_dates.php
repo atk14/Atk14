@@ -38,10 +38,25 @@ class TcDates extends TcBase{
 		$this->assertEquals("9999-12-31",Dates::AddDays("9999-12-30",1));
 		$this->assertFalse(Dates::AddDays("9999-12-31",1));
 		$this->assertFalse(Dates::AddDays("2000-01-01",20000000));
+		$this->assertFalse(Dates::AddDays(Dates::MaxDate(),1));
 
 		$this->assertEquals("0001-12-31",Dates::AddDays("0002-01-01",-1));
 		$this->assertFalse(Dates::AddDays("0001-01-01",-1));
 		$this->assertFalse(Dates::AddDays("0005-01-01",-100000));
+		$this->assertFalse(Dates::AddDays(Dates::MinDate(),-1));
+	}
+
+	function test_min_max_date(){
+		$this->assertEquals("0001-01-01",Dates::MinDate());
+		$this->assertEquals("9999-12-31",Dates::MaxDate());
+
+		// both must be valid, representable dates
+		$this->assertTrue(Dates::CheckDate(Dates::MinDate()));
+		$this->assertTrue(Dates::CheckDate(Dates::MaxDate()));
+
+		// and must be the actual edges of the representable range
+		$this->assertFalse(Dates::AddDays(Dates::MinDate(),-1));
+		$this->assertFalse(Dates::AddDays(Dates::MaxDate(),1));
 	}
 
 	function test_count_years(){

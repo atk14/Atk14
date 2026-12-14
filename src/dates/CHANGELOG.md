@@ -1,6 +1,11 @@
 # Change Log
 All notable changes to this project will be documented in this file.
 
+[1.1.0] 2026-12-14
+------------------
+
+* acdfcf0 - Add Dates::MinDate()/MaxDate() and Date::MinDate()/MaxDate()
+
 [1.0.2] 2026-12-14
 ------------------
 

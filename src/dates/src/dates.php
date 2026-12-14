@@ -60,6 +60,28 @@ class Dates{
 	}
 
 	/**
+	* Vrati nejmensi datum, se kterym knihovna umi pracovat.
+	*
+	* @access	public
+	* @static
+	* @return string
+	*/
+	static function MinDate(){
+		return "0001-01-01";
+	}
+
+	/**
+	* Vrati nejvetsi datum, se kterym knihovna umi pracovat.
+	*
+	* @access	public
+	* @static
+	* @return string
+	*/
+	static function MaxDate(){
+		return "9999-12-31";
+	}
+
+	/**
 	* Overi spravnost datumu.
 	*
 	* @access	public

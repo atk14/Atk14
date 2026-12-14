@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 `atk14/dates` is a small PHP library for date manipulation, extracted from the ATK14 framework. It is pure PHP with no runtime dependencies — everything lives in two files under `src/`:
 
-- `src/dates.php` — `Dates`, a static utility class. Dates are represented as plain ISO strings (`YYYY-mm-dd`); all methods are static and take/return strings (or `false`/`null` on invalid input). The only valid year range is `0001`-`9999` (matching `CheckDate()`'s regex) — arithmetic that would step outside it returns `false` rather than producing a corrupted date.
+- `src/dates.php` — `Dates`, a static utility class. Dates are represented as plain ISO strings (`YYYY-mm-dd`); all methods are static and take/return strings (or `false`/`null` on invalid input). The only valid year range is `0001`-`9999` (matching `CheckDate()`'s regex) — arithmetic that would step outside it returns `false` rather than producing a corrupted date. `Dates::MinDate()`/`Dates::MaxDate()` (and their `Date::MinDate()`/`Date::MaxDate()` counterparts) expose these two edges (`"0001-01-01"`/`"9999-12-31"`) directly — use them instead of re-hardcoding the literals elsewhere.
 - `src/date.php` — `Date`, an object-oriented wrapper around a single ISO date string, built on top of `Dates`.
 
 Autoloading is classmap-based (`composer.json` → `"autoload": {"classmap": ["src"]}`), not PSR-4 — there is no namespace, just the two global classes `Date` and `Dates`.

@@ -29,6 +29,8 @@ Creating dates:
 $today     = Date::Today();
 $yesterday = Date::Yesterday();
 $tomorrow  = Date::Tomorrow();
+$min       = Date::MinDate(); // 0001-01-01, the smallest date the library can work with
+$max       = Date::MaxDate(); // 9999-12-31, the largest date the library can work with
 
 $d = Date::ByDate("2008-01-01");                                // from an ISO string
 $d = Date::ByDate("2008-01-01 12:30:00");                       // time is cut off
@@ -97,7 +99,9 @@ The library favors returning `false`/`null`/`""` over throwing, and never
 silently substitutes today's date for an invalid one:
 
 * `Date::ByDate()` and `Dates::` methods return `null`/`false` on invalid or
-  out-of-range input (years outside `0001`-`9999` are out of range).
+  out-of-range input (years outside `0001`-`9999` are out of range —
+  `Date::MinDate()`/`Date::MaxDate()` and `Dates::MinDate()`/`Dates::MaxDate()`
+  expose these two edges directly).
 * `Date::toString()` always returns a string, `""` for an invalid date;
   `Date::format()`, `getId()` and `toGmdate()` return `null` instead.
 * Comparing or diffing against an invalid/`null` date (e.g. the `null`
