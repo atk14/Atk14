@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 `atk14/dates` is a small PHP library for date manipulation, extracted from the ATK14 framework. It is pure PHP with no runtime dependencies — everything lives in two files under `src/`:
 
-- `src/dates.php` — `Dates`, a static utility class. Dates are represented as plain ISO strings (`YYYY-mm-dd`); all methods are static and take/return strings (or `false`/`null` on invalid input).
+- `src/dates.php` — `Dates`, a static utility class. Dates are represented as plain ISO strings (`YYYY-mm-dd`); all methods are static and take/return strings (or `false`/`null` on invalid input). The only valid year range is `0001`-`9999` (matching `CheckDate()`'s regex) — arithmetic that would step outside it returns `false` rather than producing a corrupted date.
 - `src/date.php` — `Date`, an object-oriented wrapper around a single ISO date string, built on top of `Dates`.
 
 Autoloading is classmap-based (`composer.json` → `"autoload": {"classmap": ["src"]}`), not PSR-4 — there is no namespace, just the two global classes `Date` and `Dates`.
@@ -60,7 +60,8 @@ Wraps a single `$_Date` ISO string and delegates all real arithmetic to the stat
 - **Mutating vs. copying method pairs**: `addX()`/`remX()` mutate the instance in place; `plusX()`/`minusX()` return a new `Date` instance (via `copy()`) leaving the original untouched. Every new unit of time arithmetic added to this class should follow this same pairing (see `addDays`/`plusDays`/`minusDays` as the template), plus `nextX`/`prevX` aliases where it reads naturally (e.g. `nextDay()`/`prevDay()`).
 - **Construction**: prefer `Date::ByDate()` over `new Date()` directly — the constructor silently nulls out the internal date on invalid input (so the object exists but is "empty"), whereas `ByDate()` returns `null` for invalid/unparseable input, which is usually what calling code actually wants to check.
 - **Week-day navigation** (`getNextMonday()`, `getCurrentWeekFriday()`, `getPrevWeekSunday()`, etc.) is implemented through three private helpers at the bottom of the class — `_getNextDay()`, `_getCurrentWeekDay()`, `_getNextWeekDay()`/`_getPrevWeekDay()` — all keyed by ISO weekday number (1=Monday .. 7=Sunday). The large block of `getNextX()`/`getCurrentWeekX()`/`getNextWeekX()`/`getPrevWeekX()` methods per weekday are thin wrappers around these three; add new weekday-based accessors the same way rather than writing new day-walking logic.
-- `compare()`/`isOlderThan()`/`isNewerThan()`/`isTheSame()` and friends all funnel through `Dates::Compare()`; `daysFrom()`/`daysFromToday()` funnel through `Dates::GetDifference()`.
+- `compare()`/`isOlderThan()`/`isNewerThan()`/`isTheSame()` and friends all funnel through `Dates::Compare()`; `daysFrom()`/`daysFromToday()` funnel through `Dates::GetDifference()`. Both `Dates::Compare()` and `Dates::GetDifference()` use `false` (not an exception) as their invalid-input sentinel, so `_toString($date)`/`daysFrom($date)` must tolerate `$date` being `null` or any non-`Date` value (e.g. the `null` that `Date::ByDate()` returns on bad input) without calling `->getDate()` on it — and `isTheSame()` must compare the result with `===0`, not `==0`, since `false==0` is `true` in PHP.
+- **Invalid-date formatting asymmetry (by design)**: `toString()` always returns a `string` (`""` for an invalid date) because `__toString()` can't return `null`; `format()`, `toGmdate()` and `getId()` return `null` instead. None of them fall back to `date($format, null)`/`gmdate($format, null)`, which PHP silently interprets as "now" — `getUnixTimestamp()` is checked for `null` first in all four.
 
 ### Testing conventions (`test/`)
 
