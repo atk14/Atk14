@@ -153,14 +153,23 @@ class Date{
 	 * @param string $format
 	 * @return string
 	 */
-	function toString($format = "Y-m-d"){ return date($format,$this->getUnixTimestamp()); }
+	function toString($format = "Y-m-d"){
+		$timestamp = $this->getUnixTimestamp();
+		if(is_null($timestamp)){ return ""; }
+		return date($format,$timestamp);
+	}
 
 	/**
 	 * Alias to method {@link toString()}
 	 *
+	 * Returns null when the date is invalid.
+	 *
 	 * @return string
 	 */
-	function getId(){ return $this->toString(); }
+	function getId(){
+		if(is_null($this->getUnixTimestamp())){ return null; }
+		return $this->toString();
+	}
 
 	/**
 	 * Returns date formatted as GMT string.
@@ -168,7 +177,11 @@ class Date{
 	 * @param string $format
 	 * @return string
 	 */
-	function toGmdate($format = 'D, d M Y H:i:s \G\M\T'){ return gmdate($format,$this->getUnixTimestamp()); }
+	function toGmdate($format = 'D, d M Y H:i:s \G\M\T'){
+		$timestamp = $this->getUnixTimestamp();
+		if(is_null($timestamp)){ return null; }
+		return gmdate($format,$timestamp);
+	}
 
 	/**
 	 * Returns formatted string representation of date.
@@ -176,7 +189,11 @@ class Date{
 	 * @param string $format_string
 	 * @return string
 	 */
-	function format($format_string){ return date($format_string,$this->getUnixTimestamp()); }
+	function format($format_string){
+		$timestamp = $this->getUnixTimestamp();
+		if(is_null($timestamp)){ return null; }
+		return date($format_string,$timestamp);
+	}
 
 	/**
 	 * Returns objects date as unix timestamp.
@@ -535,7 +552,7 @@ class Date{
 		if(!is_object($date)){
 			$date = Date::ByDate($date);
 		}
-		return Dates::GetDifference($date->getDate(),$this->getDate());
+		return Dates::GetDifference(is_object($date) ? $date->getDate() : null,$this->getDate());
 	}
 
 	/**
@@ -661,7 +678,7 @@ class Date{
 	 * @param Date $date Compared date.
 	 * @return bool
 	 */
-	function isTheSame($date){ return $this->compare($date)==0; }
+	function isTheSame($date){ return $this->compare($date)===0; }
 
 	/**
 	 * Alias for method isTheSame
@@ -1028,8 +1045,9 @@ class Date{
 	 * @ignore
 	 */
 	function _toString($date){
-		if(!is_string($date)){ $date = $date->getDate(); }
-		return $date;
+		if(is_string($date)){ return $date; }
+		if(is_object($date)){ return $date->getDate(); }
+		return null;
 	}
 
 	/**

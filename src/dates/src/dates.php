@@ -113,7 +113,7 @@ class Dates{
 		$int_date = Dates::_ToInt($date);
 
 		$int_date = Dates::_AddDays($int_date,$days);
-		if(is_int($int_date)){
+		if($int_date===false){
 			return false;
 		}
 
@@ -265,7 +265,7 @@ class Dates{
 		$from = Dates::_ToAr($date_from);
 		$to = Dates::_ToAr($date_to);
 
-		$celych_let = ($date_to - $date_from);
+		$celych_let = $to["y"] - $from["y"];
 
 		$_days1 = (float)Dates::CountDays("$from[y]-01-01",$date_from);
 		$_days2 = (float)Dates::CountDays("$to[y]-01-01",$date_to);
@@ -518,7 +518,8 @@ class Dates{
 
 		if(strlen($_day)==1){ $_day = "0$_day";}
 		if(strlen($_month)==1){ $_month = "0$_month";}
-		
+		while(strlen($_year)<4){ $_year = "0$_year"; }
+
 		return "$_year-$_month-$_day";
 	}
 
@@ -567,7 +568,7 @@ class Dates{
 						if(!checkdate($_new_month,$_new_day,$_new_year)){
 							$_new_month = 1;
 							$_new_year++;
-							if(!checkdate($_new_month,$_new_day,$_new_year)){
+							if(!checkdate($_new_month,$_new_day,$_new_year) || $_new_year>9999){
 								return false;
 							}
 						}
@@ -584,6 +585,9 @@ class Dates{
 					if($_new_month==0){
 						$_new_month = 12;
 						$_new_year--;
+						if($_new_year<1){
+							return false;
+						}
 					}
 					//pohybovalo se s dnem, overime platnost data
 					while(true){

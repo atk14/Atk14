@@ -154,6 +154,11 @@ class TcDate extends TcBase{
 		$d1 = Date::ByDate("2012-01-01");
 		$d2 = Date::ByDate("2013-01-01");
 		$this->assertEquals(366,$d2->daysFrom($d1)); // prestupny rok
+
+		// invalid input must not cause a fatal error, it should return false
+		$this->assertFalse($d1->daysFrom(null));
+		$this->assertFalse($d1->daysFrom("not-a-date"));
+		$this->assertFalse($d1->daysFrom(Date::ByDate("not-a-date"))); // ByDate() returns null on invalid input
 	}
 
 	function test_compare(){
@@ -184,6 +189,24 @@ class TcDate extends TcBase{
 		$this->assertTrue($d->isOlderOrSameLike("2008-01-14"));
 		$this->assertTrue($d->isOlderOrSameLike("2008-01-12"));
 		$this->assertFalse($d->isOlderOrSameLike("2008-01-11"));
+	}
+
+	function test_compare_with_invalid_date(){
+		$d = Date::Today();
+
+		// invalid input must not cause a fatal error, it should return false
+		$this->assertFalse($d->compare(null));
+		$this->assertFalse($d->compare("not-a-date"));
+		$this->assertFalse($d->compare(Date::ByDate("not-a-date"))); // ByDate() returns null on invalid input
+
+		// isTheSame() must not treat invalid input as a match (compare() returns false, and false==0 is true)
+		$this->assertFalse($d->isTheSame(null));
+		$this->assertFalse($d->isSameLike(null));
+
+		$this->assertFalse($d->isOlderThan(null));
+		$this->assertFalse($d->isNewerThan(null));
+		$this->assertFalse($d->isOlderOrSameLike(null));
+		$this->assertFalse($d->isNewerOrSameLike(null));
 	}
 
 	function test_by_date(){
@@ -262,6 +285,19 @@ class TcDate extends TcBase{
 		$date = Date::ByDate("2001-01-31");
 		$this->assertEquals("2001-01-31",$date->toString());
 		$this->assertEquals("31.1.2001",$date->toString("j.n.Y"));
+	}
+
+	function test_to_string_with_invalid_date(){
+		$date = new Date("not-a-date");
+
+		// invalid date must not silently format as today
+		$this->assertSame("",$date->toString()); // toString() always returns a string
+		$this->assertNull($date->format("Y-m-d"));
+		$this->assertNull($date->getId());
+		$this->assertNull($date->toGmdate());
+
+		$this->assertSame("",(string)$date);
+		$this->assertSame("","$date");
 	}
 
 	function test_add_years(){
