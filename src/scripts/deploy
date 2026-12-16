@@ -167,7 +167,7 @@ _exec("git push $stage $current_branch:$config[deploy_branch]",array(
 ));
 #echo _remote_exec("git fetch origin master && git reset --hard origin/master","gonna synchronize source code"); # TODO: Tento radek nekde nefunoval podle ocekavani. Byl nahrazem tim nasledujicim. Proc?
 echo _remote_exec("git checkout master && git fetch origin && git reset --hard origin/master","gonna synchronize source code");
-echo _remote_exec("git submodule init && git submodule update","gonna initialize and update submodules");
+echo _remote_exec("git -c protocol.file.allow=always submodule init && git -c protocol.file.allow=always submodule update","gonna initialize and update submodules");
 
 foreach($config["rsync"] as $file){
 	if(!$file){ continue; } // empty value
